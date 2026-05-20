@@ -3,8 +3,36 @@ import { useMutation } from '@tanstack/react-query';
 import { useCartActions, useCartState } from '../context/CartContext';
 import { Navigate } from 'react-router-dom';
 import { api } from '../lib/api';
+import { validateForm, sanitizeInput } from '../lib/validation';
 
-const WA_LINK = 'https://wa.me/2349067440108';
+const WA_PHONE = '2349067440108';
+const WA_LINK = `https://wa.me/${WA_PHONE}`;
+
+const formatWhatsAppMessage = (form: any, cart: any[], cartTotal: number): string => {
+  const items = cart
+    .map(i => `• ${i.name} (Size: ${i.size}, Color: ${i.color}) x${i.quantity} — ₦${i.price.toLocaleString()}`)
+    .join('\n');
+    
+  return [
+    `🛍️ *New Order from Kayluxury Website*`,
+    ``,
+    `👤 *Customer Details:*`,
+    `Name: ${form.name}`,
+    `Email: ${form.email}`,
+    `Phone: ${form.phone}`,
+    `Address: ${form.address}`,
+    ``,
+    `📦 *Order Items:*`,
+    items,
+    ``,
+    `💰 *Total: ₦${cartTotal.toLocaleString()}*`,
+    ``,
+    `📅 Order Date: ${new Date().toLocaleDateString('en-GB')}`,
+    `⏰ Order Time: ${new Date().toLocaleTimeString('en-GB')}`,
+    ``,
+    `Please confirm this order and provide delivery details. Thank you! 🙏`
+  ].join('\n');
+};
 
 const WHATSAPP_ICON = (
   <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
@@ -17,32 +45,57 @@ const Checkout: React.FC = () => {
   const { clearCart } = useCartActions();
   const [form, setForm] = useState({ name: '', email: '', phone: '', address: '' });
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
   const orderMutation = useMutation({
     mutationFn: api.createOrder,
     onSuccess: () => {
-      clearCart();
       setSubmitError(null);
+      setIsSubmitting(false);
     },
-    onError: () => {
-      setSubmitError('Unable to place order. Please try again.');
+    onError: (error) => {
+      console.error('Order creation failed:', error);
+      setSubmitError('Unable to save order. Please try again or contact us directly.');
+      setIsSubmitting(false);
     },
   });
   const submitting = orderMutation.isPending;
 
   if (cart.length === 0) return <Navigate to="/products" />;
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-    setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    const sanitizedValue = sanitizeInput(value);
+    setForm(prev => ({ ...prev, [name]: sanitizedValue }));
+    
+    // Clear validation errors when user starts typing
+    if (validationErrors.length > 0) {
+      setValidationErrors([]);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (isSubmitting) return;
+    
+    // Validate form
+    const validation = validateForm(form);
+    if (!validation.isValid) {
+      setValidationErrors(validation.errors);
+      return;
+    }
+    
+    setIsSubmitting(true);
+    setSubmitError(null);
+    setValidationErrors([]);
 
     const payload = {
-      name: form.name,
-      email: form.email,
-      phone: form.phone,
-      address: form.address,
+      name: form.name.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      address: form.address.trim(),
       items: cart.map(i => ({
         id: i.id,
         name: i.name,
@@ -53,25 +106,22 @@ const Checkout: React.FC = () => {
       total: cartTotal,
     };
 
-    const items = cart
-      .map(i => `• ${i.name} (Size: ${i.size}) x${i.quantity} — ₦${i.price.toLocaleString()}`)
-      .join('\n');
-    const message =
-      `Hello Kayluxury! I'd like to place an order 🛍️\n\n` +
-      `*Name:* ${form.name}\n` +
-      `*Email:* ${form.email}\n` +
-      `*Phone:* ${form.phone}\n` +
-      `*Address:* ${form.address}\n\n` +
-      `*Order:*\n${items}\n\n` +
-      `*Total:* ₦${cartTotal.toLocaleString()}`;
-
-    setSubmitError(null);
+    const message = formatWhatsAppMessage(form, cart, cartTotal);
 
     try {
       await orderMutation.mutateAsync(payload);
-      window.open(`${WA_LINK}&text=${encodeURIComponent(message)}`, '_blank');
+      const whatsappUrl = `${WA_LINK}?text=${encodeURIComponent(message)}`;
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+      
+      // Clear cart only after successful order creation and WhatsApp redirect
+      setTimeout(() => {
+        clearCart();
+        setIsSubmitting(false);
+      }, 1000);
     } catch (err) {
-      console.error('Order save failed:', err);
+      console.error('Order submission failed:', err);
+      setSubmitError('Failed to process order. Please try again or contact us directly.');
+      setIsSubmitting(false);
     }
   };
 
@@ -89,6 +139,13 @@ const Checkout: React.FC = () => {
               <p className="text-sm text-gray-500 mb-8">Fill in your details and we'll open WhatsApp with your order ready to send.</p>
               {submitError && (
                 <div className="mb-4 text-sm text-red-600 font-bold uppercase tracking-widest">{submitError}</div>
+              )}
+              {validationErrors.length > 0 && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded">
+                  {validationErrors.map((error, index) => (
+                    <div key={index} className="text-sm text-red-600">{error}</div>
+                  ))}
+                </div>
               )}
               <form onSubmit={handleSubmit} className="space-y-5">
                 <input
@@ -113,11 +170,11 @@ const Checkout: React.FC = () => {
                 />
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={isSubmitting || orderMutation.isPending}
                   className="w-full bg-green-500 hover:bg-green-600 disabled:opacity-60 text-white py-4 font-bold uppercase tracking-widest text-sm flex items-center justify-center gap-3 transition-colors"
                 >
                   {WHATSAPP_ICON}
-                  {submitting ? 'Saving...' : 'Send Order on WhatsApp'}
+                  {isSubmitting || orderMutation.isPending ? 'Processing Order...' : 'Send Order on WhatsApp'}
                 </button>
               </form>
             </div>

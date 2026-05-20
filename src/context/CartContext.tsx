@@ -1,5 +1,25 @@
-import { type FC, createContext, useContext, useState, useCallback, useMemo, type ReactNode } from 'react';
+import { type FC, createContext, useContext, useState, useCallback, useMemo, useEffect, type ReactNode } from 'react';
 import type { Product } from '../lib/api';
+
+const CART_STORAGE_KEY = 'kayluxury_cart';
+
+const saveCartToStorage = (cart: CartItem[]) => {
+  try {
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+  } catch (error) {
+    console.warn('Failed to save cart to localStorage');
+  }
+};
+
+const loadCartFromStorage = (): CartItem[] => {
+  try {
+    const stored = localStorage.getItem(CART_STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  } catch (error) {
+    console.warn('Failed to load cart from localStorage');
+    return [];
+  }
+};
 
 export interface CartItem {
   id: string;
@@ -29,8 +49,13 @@ const CartStateContext = createContext<CartStateContextType | undefined>(undefin
 const CartActionsContext = createContext<CartActionsContextType | undefined>(undefined);
 
 export const CartProvider: FC<{ children: ReactNode }> = ({ children }) => {
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(loadCartFromStorage);
   const [isCartOpen, setIsCartOpen] = useState(false);
+
+  // Persist cart to localStorage whenever it changes
+  useEffect(() => {
+    saveCartToStorage(cart);
+  }, [cart]);
 
   const addToCart = useCallback((product: Omit<Product, 'id'> & { id: string }, size: string, color: string) => {
     setCart(prev => {
@@ -68,6 +93,7 @@ export const CartProvider: FC<{ children: ReactNode }> = ({ children }) => {
 
   const clearCart = useCallback(() => {
     setCart([]);
+    localStorage.removeItem(CART_STORAGE_KEY);
   }, []);
 
   const cartTotal = useMemo(() => {

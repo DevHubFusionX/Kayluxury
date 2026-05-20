@@ -197,7 +197,7 @@ export const api = {
       query(ordersCollection, orderBy('createdAt', 'desc')),
       (snapshot) => callback(snapshot.docs.map((d) => mapOrder(d.id, d.data() as Record<string, unknown>))),
       (err) => {
-        console.warn('Orders subscription error:', err.message)
+        console.warn('Orders subscription error:', err.message.replace(/[\r\n]/g, ''))
         onError?.(err)
       },
     )
@@ -212,9 +212,9 @@ export const api = {
     const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
 
     console.log('--- Cloudinary Upload Configuration ---')
-    console.log('Cloud Name:', cloudName)
-    console.log('Upload Preset:', uploadPreset)
-    console.log('File Name:', file.name)
+    console.log('Cloud Name:', cloudName ? '[SET]' : '[MISSING]')
+    console.log('Upload Preset:', uploadPreset ? '[SET]' : '[MISSING]')
+    console.log('File Name:', file.name.replace(/[\r\n]/g, ''))
     console.log('----------------------------------------')
 
     if (!cloudName || !uploadPreset) {
@@ -256,7 +256,7 @@ export const api = {
   deleteProductImage: async (imageUrl: string): Promise<void> => {
     // Client-side deletes on Cloudinary require signed requests. 
     // Since this is a serverless frontend, we bypass this to prevent CORS/security blocks.
-    console.log('Skipping image deletion from Cloudinary on client-side:', imageUrl)
+    console.log('Skipping image deletion from Cloudinary on client-side: [URL_PROVIDED]')
   },
 }
 
