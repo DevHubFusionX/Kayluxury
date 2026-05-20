@@ -60,7 +60,6 @@ const Checkout: React.FC = () => {
       setIsSubmitting(false);
     },
   });
-  const submitting = orderMutation.isPending;
 
   if (cart.length === 0) return <Navigate to="/products" />;
 

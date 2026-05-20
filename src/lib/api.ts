@@ -253,7 +253,7 @@ export const api = {
     await deleteDoc(doc(db, 'products', id))
   },
 
-  deleteProductImage: async (imageUrl: string): Promise<void> => {
+  deleteProductImage: async (_imageUrl: string): Promise<void> => {
     // Client-side deletes on Cloudinary require signed requests. 
     // Since this is a serverless frontend, we bypass this to prevent CORS/security blocks.
     console.log('Skipping image deletion from Cloudinary on client-side: [URL_PROVIDED]')
