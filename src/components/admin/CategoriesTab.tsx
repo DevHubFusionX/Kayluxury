@@ -6,6 +6,8 @@ import { toast } from '../common/Toast'
 const inputCls = 'w-full border border-gray-200 px-3.5 py-3 text-sm focus:outline-none focus:border-black transition-colors bg-white placeholder:text-gray-300 rounded-lg'
 const labelCls = 'block text-[11px] uppercase tracking-widest text-gray-400 mb-1.5 font-medium'
 
+import { CategoryImageUploader } from './CategoryImageUploader'
+
 function CategoryForm({
   initial,
   onSave,
@@ -23,7 +25,7 @@ function CategoryForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) { toast.error('Category name is required'); return }
-    if (!image.trim()) { toast.error('Image URL is required'); return }
+    if (!image.trim()) { toast.error('Category image is required'); return }
     onSave(name.trim(), image.trim())
   }
 
@@ -37,14 +39,8 @@ function CategoryForm({
         />
       </div>
       <div>
-        <label className={labelCls}>Image URL *</label>
-        <input
-          type="url" value={image} onChange={e => setImage(e.target.value)}
-          className={inputCls} placeholder="https://..."
-        />
-        {image && (
-          <img src={image} alt="preview" className="mt-2 h-20 w-16 object-cover rounded-lg border border-gray-100" />
-        )}
+        <label className={labelCls}>Category Image *</label>
+        <CategoryImageUploader imageUrl={image} onChange={setImage} />
       </div>
       <div className="flex gap-3 pt-2">
         <button
