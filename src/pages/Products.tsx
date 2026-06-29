@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ProductCard } from '../components/common/ProductCard';
-import { api, type ProductsResponse, type Category } from '../lib/api';
+import { api, type ProductsResponse, type Category, type SortOption } from '../lib/api';
 
 const LIMIT = 8;
 
@@ -11,7 +11,7 @@ const Products: React.FC = () => {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
   const category = searchParams.get('category') || '';
-  const sort = searchParams.get('sort') || '';
+  const sort = (searchParams.get('sort') || '') as SortOption;
   const page = Number(searchParams.get('page') || 1);
 
   const { data: categoryDocs = [] } = useQuery<Category[]>({
@@ -22,12 +22,12 @@ const Products: React.FC = () => {
 
   const { data, isLoading, isError } = useQuery<ProductsResponse, Error>({
     queryKey: ['products', category, sort, page],
-    queryFn: () => {
-      const params: Record<string, string | number> = { page, limit: LIMIT };
-      if (category) params.category = category;
-      if (sort) params.sort = sort;
-      return api.getProducts(params);
-    },
+    queryFn: () => api.getProducts({
+      page,
+      limit: LIMIT,
+      ...(category && { category }),
+      ...(sort && { sort }),
+    }),
     staleTime: 1000 * 60 * 2,
   });
 
